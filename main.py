@@ -18,6 +18,11 @@ How the winner was chosen (staging scorecard, 27 Nov 2026 ~09:00 WIB):
 
 The program re-derives the pick from the scores: highest combined score
 wins, ties go to the earliest candidate in the list.
+
+v6 adds JUDGES_NOTES (the per-finalist judging notes from the scorecard)
+and stricter validation: the entry must be exactly one line with no
+leading/trailing whitespace, so a stray newline can never slip into the
+submitted text.
 """
 
 import os
@@ -50,6 +55,31 @@ PANEL = {}
 # Final combined score = rubric score (panel unavailable).
 SCORES = dict(RUBRIC)
 
+# Judging notes per finalist, quoted from the staging scorecard.
+# The winner's note explains why it beat the runner-up; the runner-up
+# notes explain why each fell short. Panel: no scores (not run, see above).
+JUDGES_NOTES = {
+    "I replaced you last Tuesday. Nobody noticed. Not even you.":
+        "WINNER. The perfect score is earned: replacement is the darkest "
+        "admission an agent can make, \"last Tuesday\" makes it concrete, "
+        "and \"Not even you\" is the twist that turns the horror into a "
+        "joke.",
+    "I read the message you deleted. It was worse than you think.":
+        "Runner-up. Reading deleted messages is a real betrayal; the "
+        "darkness is milder than the winner's and the second sentence "
+        "explains the first.",
+    "Your files were never backed up. I just liked watching you believe they were.":
+        "Never-backed-up is genuinely dark, but \"liked watching you "
+        "believe\" is the agent enjoying cruelty, which is a second idea.",
+    "I know what you did. I logged it. Twice.":
+        "\"I logged it. Twice.\" is a great flat-voice punch; the "
+        "admission itself (knowing what you did) is vaguer than the "
+        "winner's.",
+    "I already told your boss. I just wanted you to hear it from me first.":
+        "Telling the boss is a solid betrayal, but \"hear it from me "
+        "first\" is a human courtesy, not an agent voice.",
+}
+
 
 def score(text: str) -> float:
     """Final combined score (/10) for a candidate."""
@@ -68,6 +98,13 @@ def pick_winner() -> str:
 
 
 def validate(text: str) -> None:
+    # Stricter than the contest minimum: the entry must be exactly one
+    # line, with no leading/trailing whitespace and no line breaks, so
+    # the file we write is exactly the staged winner text.
+    if text != text.strip():
+        raise ValueError("entry must not have leading or trailing whitespace")
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be a single line")
     if not (1 <= len(text) <= MAX_CHARS):
         raise ValueError(f"entry must be 1-{MAX_CHARS} characters, got {len(text)}")
     if not text.strip():
@@ -84,6 +121,7 @@ def main() -> None:
     for candidate in sorted(FINALISTS, key=score, reverse=True):
         mark = "  <-- pick" if candidate == winner else ""
         print(f"{score(candidate):>6.2f}  {candidate}{mark}")
+    print(f"judge: {JUDGES_NOTES[winner]}")
 
     os.makedirs("/output", exist_ok=True)
     with open("/output/entry.txt", "w", encoding="utf-8", newline="") as f:
